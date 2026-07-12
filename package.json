@@ -1,0 +1,25 @@
+{
+  "name": "ccctl-patch",
+  "version": "0.0.0",
+  "description": "Applier + patch-manifest that re-scopes Claude Code's --sdk-url host allowlist to permit a localhost/tunnel host. Ships no Anthropic bytes.",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "author": "Alexey Pelykh (https://github.com/alexey-pelykh)",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "bin": {
+    "ccctl-patch": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "src",
+    "tsconfig.json"
+  ],
+  "scripts": {
+    "clean": "rm -rf dist *.tsbuildinfo",
+    "build": "tsc",
+    "prepare": "tsc",
+    "typecheck": "tsc --noEmit"
+  }
+}
