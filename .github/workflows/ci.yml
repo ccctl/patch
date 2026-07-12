@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          # Caches the pnpm store, keyed on pnpm-lock.yaml (needs pnpm on PATH,
+          # hence the pnpm/action-setup step above must run first).
+          cache: pnpm
+
+      # Gate steps (must pass). `pnpm install` runs the `prepare` script (tsc),
+      # so a broken build fails here as well as at the explicit Build step.
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Security audit
+        run: pnpm audit --audit-level=high
+
+      - name: Typecheck
+        run: pnpm run typecheck
+
+      - name: Build
+        run: pnpm run build
+
+      # Advisory steps (promote to gates by removing continue-on-error once the
+      # tool is configured — no lint config or tests exist yet).
+      - name: Lint
+        run: pnpm run lint
+        continue-on-error: true
+
+      - name: Test
+        run: pnpm run test
+        continue-on-error: true
