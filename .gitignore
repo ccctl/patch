@@ -1,3 +1,10 @@
+## Node / pnpm / TypeScript build artifacts
+node_modules/
+dist/
+coverage/
+.tmp/
+*.tsbuildinfo
+
 ## Project-specific
 *.local.*
 
