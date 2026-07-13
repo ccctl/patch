@@ -45,12 +45,12 @@ jobs:
       - name: Build
         run: pnpm run build
 
-      # Advisory steps (promote to gates by removing continue-on-error once the
-      # tool is configured — no lint config or tests exist yet).
-      - name: Lint
-        run: pnpm run lint
-        continue-on-error: true
-
+      # Gate step: unit tests (vitest) now exist and must pass.
       - name: Test
         run: pnpm run test
+
+      # Advisory step (promote to a gate by removing continue-on-error once a
+      # lint config exists — none yet).
+      - name: Lint
+        run: pnpm run lint
         continue-on-error: true

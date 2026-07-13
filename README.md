@@ -48,19 +48,26 @@ The applier **refuses to run against an unrecognized Claude Code binary**. Each
 manifest entry is keyed by Claude Code version and carries a recorded hash /
 anchor; before patching, the applier verifies the located binary matches. If the
 version has no manifest entry, or the hash does not match, it stops and reports —
-it **never silently mis-patches**. See `checkDrift` in [`src/cli.ts`](./src/cli.ts).
+it **never silently mis-patches**. See `checkDrift` in [`src/drift.ts`](./src/drift.ts).
 
 ## Status
 
-This is a **skeleton**. The applier framework and the manifest schema are in
-place, but the actual byte offsets / regexes / per-version hashes are **TBD** —
-they are derived in the project's private RE workspace, not committed here. Until
-that data is populated, the drift check will (correctly) refuse a real binary.
+The applier **engine is implemented and unit-tested**: locate, version-detect,
+fail-closed drift check, length-exact structure-anchored apply (with post-patch
+verification), report, and backup / `--unpatch`. macOS binaries are ad-hoc
+re-signed after patching. `--dry-run` shows what would change without touching
+anything.
 
 ```
-locate-binary → verify-anchor/drift-check → apply-manifest → verify → report
-   (stub)              (implemented)             (stub)        (stub)   (stub)
+locate → detect-version → drift-check → backup → apply (length-exact) → re-sign → verify → report
 ```
+
+The **built-in manifest is an inert placeholder** — the per-version regexes /
+anchors / hashes are derived in the project's private RE workspace and are **not
+committed here**, so the built-in drift check will (correctly) refuse a real
+binary. Supply a populated manifest with `--manifest <path>` to patch a
+recognized version. Run `npx github:alexey-pelykh/ccctl-patch --help` for the
+full option list.
 
 ## Legal / personal-use disclaimer
 

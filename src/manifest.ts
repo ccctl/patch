@@ -101,7 +101,74 @@ export const MANIFEST: PatchManifest = {
   },
 };
 
-/** Look up the manifest entry for a detected Claude Code version. */
-export function entryForVersion(version: string): ManifestEntry | undefined {
-  return MANIFEST.entries[version];
+/**
+ * Look up the manifest entry for a detected Claude Code version.
+ * @param manifest manifest to search (defaults to the built-in placeholder)
+ */
+export function entryForVersion(version: string, manifest: PatchManifest = MANIFEST): ManifestEntry | undefined {
+  return manifest.entries[version];
+}
+
+function asRecord(value: unknown, what: string): Record<string, unknown> {
+  if (typeof value !== "object" || value === null) throw new Error(`${what} must be an object`);
+  return value as Record<string, unknown>;
+}
+
+function validateAnchor(key: string, i: number, value: unknown): BinaryAnchor {
+  const a = asRecord(value, `entry "${key}" anchor[${i}]`);
+  if (a["algorithm"] !== "sha256") throw new Error(`entry "${key}" anchor[${i}]: algorithm must be "sha256"`);
+  if (typeof a["hash"] !== "string") throw new Error(`entry "${key}" anchor[${i}]: hash must be a string`);
+  return { algorithm: "sha256", hash: a["hash"] };
+}
+
+function validateEdit(key: string, i: number, value: unknown): PatchEdit {
+  const ed = asRecord(value, `entry "${key}" edit[${i}]`);
+  const { description, find, replace, expectedMatchCount, flags } = ed;
+  if (typeof description !== "string") throw new Error(`entry "${key}" edit[${i}]: description must be a string`);
+  if (typeof find !== "string") throw new Error(`entry "${key}" edit[${i}]: find must be a string`);
+  if (typeof replace !== "string") throw new Error(`entry "${key}" edit[${i}]: replace must be a string`);
+  if (typeof expectedMatchCount !== "number" || !Number.isInteger(expectedMatchCount) || expectedMatchCount < 0) {
+    throw new Error(`entry "${key}" edit[${i}]: expectedMatchCount must be a non-negative integer`);
+  }
+  if (flags !== undefined && typeof flags !== "string") throw new Error(`entry "${key}" edit[${i}]: flags must be a string`);
+  return flags === undefined
+    ? { description, find, replace, expectedMatchCount }
+    : { description, find, replace, expectedMatchCount, flags };
+}
+
+function validateEntry(key: string, value: unknown): ManifestEntry {
+  const e = asRecord(value, `entry "${key}"`);
+  if (typeof e["claudeCodeVersion"] !== "string") throw new Error(`entry "${key}": claudeCodeVersion must be a string`);
+  if (!Array.isArray(e["anchors"])) throw new Error(`entry "${key}": anchors must be an array`);
+  if (!Array.isArray(e["edits"])) throw new Error(`entry "${key}": edits must be an array`);
+  return {
+    claudeCodeVersion: e["claudeCodeVersion"],
+    anchors: e["anchors"].map((a, i) => validateAnchor(key, i, a)),
+    edits: e["edits"].map((ed, i) => validateEdit(key, i, ed)),
+  };
+}
+
+/**
+ * Parse + validate an external manifest JSON document (from --manifest). Throws
+ * on any structural problem — fail-closed, so a malformed manifest can never be
+ * silently half-applied. Enables supplying the real (uncommitted) manifest at
+ * run time while the repo ships only the inert placeholder above.
+ */
+export function parseManifest(json: string): PatchManifest {
+  let raw: unknown;
+  try {
+    raw = JSON.parse(json);
+  } catch (cause) {
+    throw new Error(`manifest is not valid JSON: ${(cause as Error).message}`);
+  }
+  const obj = asRecord(raw, "manifest");
+  if (obj["schemaVersion"] !== 1) {
+    throw new Error(`unsupported manifest schemaVersion: ${String(obj["schemaVersion"])} (expected 1)`);
+  }
+  const entries = asRecord(obj["entries"], "manifest.entries");
+  const validated: Record<string, ManifestEntry> = {};
+  for (const [key, value] of Object.entries(entries)) {
+    validated[key] = validateEntry(key, value);
+  }
+  return { schemaVersion: 1, entries: validated };
 }
